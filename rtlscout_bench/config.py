@@ -21,7 +21,7 @@ DEFAULT_MATRIX = "campaign_matrix.yaml"
 
 LANGUAGE_SUFFIX = {"verilog": "_verilog", "spirehdl": "_spire"}
 LANGUAGE_LABEL = {"verilog": "Verilog", "spirehdl": "Spire HDL"}
-REASONING_EFFORTS = ("default", "low", "medium", "high", "off")   # off: thinking disabled (RTLSCOUT_REASONING_EFFORT=off)
+REASONING_EFFORTS = ("default", "low", "medium", "high", "xhigh", "off")   # off: thinking disabled (RTLSCOUT_REASONING_EFFORT=off)
 AGENT_BACKENDS = ("react",)
 
 # Scoring is a property of the task. These flags may only appear in a task; an entry that needs a different
