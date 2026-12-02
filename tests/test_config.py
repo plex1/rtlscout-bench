@@ -48,7 +48,7 @@ def test_shipped_matrix_is_the_open_weights_first_campaign(monkeypatch):
     cap = ("RTLSCOUT_OPENROUTER_MAX_TOKENS", "65536")
     assert all(cap in e.env for e in m.entries), "every OpenRouter entry runs under the completion cap"
     pinned = {e.id for e in m.entries if ("RTLSCOUT_OPENROUTER_PROVIDERS", "z-ai") in e.env}
-    assert pinned == {e.id for e in m.entries if e.model.startswith("openrouter:z-ai/") and e.id not in ("glm-5.4", "glm-5.4-xhigh")}, "GLM entries pinned to Z.AI (GLM 5.4: Inferact vLLM, Z.AI was down)"
+    assert pinned == {e.id for e in m.entries if e.model.startswith("openrouter:z-ai/") and e.id not in ("glm-5.4", "glm-5.4-xhigh", "glm-5.4-high")}, "GLM entries pinned to Z.AI (GLM 5.4: Inferact vLLM, Z.AI was down)"
     assert m.tasks["tpu-adp"].flags == ("--skip-cec",) and m.tasks["qr-adp-fast"].heavy
     enabled_tasks = {t.id for t in m.enabled_tasks()}
     n_jobs = sum(len(set(e.tasks) & enabled_tasks) for e in m.entries if e.enabled)     # round-3 entries run tpu-adp only

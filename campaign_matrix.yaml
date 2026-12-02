@@ -86,6 +86,10 @@ entries:                               # open-weights models only, for now
     model: openrouter:z-ai/glm-5.4
     reasoning_effort: xhigh
     env: {RTLSCOUT_OPENROUTER_PROVIDERS: inferact-vllm}
+  - id: glm-5.4-high                   # two effort levels below max (tpu and jpeg measured first as an exploration)
+    model: openrouter:z-ai/glm-5.4
+    reasoning_effort: high
+    env: {RTLSCOUT_OPENROUTER_PROVIDERS: inferact-vllm}
   - id: glm-5.3-flash
     model: openrouter:z-ai/glm-5.3-flash
     env: {RTLSCOUT_OPENROUTER_PROVIDERS: z-ai}   # served by the vendor's own endpoint only (no OpenRouter fallback)
