@@ -79,18 +79,7 @@ entries:                               # open-weights models only, for now
   - id: ergo-1.0                       # Amazon Ergo 1.0 (1.1T MoE, 55B active; weights Amazon-FMR/Ergo-bf16, 2026-11-27), Amazon Bedrock, default effort
     model: openrouter:amazon/ergo-1.0
     env: {RTLSCOUT_OPENROUTER_PROVIDERS: amazon-bedrock}
-  - id: glm-5.4                        # Z.ai GLM 5.4 (API 2026-12-02), default effort = max; Inferact vLLM (mxfp8): Z.ai's own endpoint was down at launch
-    model: openrouter:z-ai/glm-5.4
-    env: {RTLSCOUT_OPENROUTER_PROVIDERS: inferact-vllm}
-  - id: glm-5.4-xhigh                  # same model one effort level below max: does less reasoning mean fewer failed full rewrites?
-    model: openrouter:z-ai/glm-5.4
-    reasoning_effort: xhigh
-    env: {RTLSCOUT_OPENROUTER_PROVIDERS: inferact-vllm}
-  - id: glm-5.4-high                   # two effort levels below max (tpu and jpeg measured first as an exploration)
-    model: openrouter:z-ai/glm-5.4
-    reasoning_effort: high
-    env: {RTLSCOUT_OPENROUTER_PROVIDERS: inferact-vllm}
-  - id: glm-5.4-zai                    # GLM 5.4 at default effort on Z.ai's own endpoint (fp8), as the GLM 5.3 rows (tpu and jpeg measured first)
+  - id: glm-5.4-zai                    # Z.ai GLM 5.4 (API 2026-12-02) at default effort (= max, measured) on Z.ai's own endpoint (fp8), like the GLM 5.3 rows
     model: openrouter:z-ai/glm-5.4
     env: {RTLSCOUT_OPENROUTER_PROVIDERS: z-ai}
   - id: glm-5.3-flash
