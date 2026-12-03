@@ -269,7 +269,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     <div class="segs">
       <div class="seg" role="group" aria-label="Error bars"><span class="seg-lbl">error bars</span>
         <button aria-pressed="true" data-sd="off">Off</button>
-        <button aria-pressed="false" data-sd="on">On</button>
+        <button aria-pressed="false" data-sd="se" title="uncertainty of the plotted mean: compare points with these">Standard error</button>
+        <button aria-pressed="false" data-sd="run" title="how far a single run scatters around the mean">Run scatter</button>
       </div>
     </div>
   </div>
@@ -338,7 +339,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     <div class="segs">
       <div class="seg" role="group" aria-label="Error bars"><span class="seg-lbl">error bars</span>
         <button aria-pressed="true" data-sd="off">Off</button>
-        <button aria-pressed="false" data-sd="on">On</button>
+        <button aria-pressed="false" data-sd="se" title="uncertainty of the plotted mean: compare points with these">Standard error</button>
+        <button aria-pressed="false" data-sd="run" title="how far a single run scatters around the mean">Run scatter</button>
       </div>
     </div>
   </div>
@@ -406,7 +408,7 @@ let ovMode = 'rank';                                             // 'rank' (mean
 let ovX = 'step', ovAgg = 'median';                              // the overall convergence chart: axis and within-task aggregation
 const ovHidden = new Set();
 let convAgg = 'median', convX = 'step', desAx = 'lin';          // the designs chart opens on linear axes
-let costSd = false;                                              // error bars on the result-vs-cost charts: off until switched on
+let costSd = 'off';                                              // error bars on the result-vs-cost charts: 'off' | 'se' (standard error of the mean) | 'run' (one run's scatter)
 const desHidden = new Set();
 const hidden = new Set();
 const tip = $('tip');
@@ -654,9 +656,18 @@ function renderOvScatter(){
   show('ov-cost', R.length>0);
   if(!R.length) return;
   const sdOf = vals => { const m = vals.reduce((a,b)=>a+b,0)/vals.length; return vals.length>1 ? Math.sqrt(vals.reduce((a,b)=>a+(b-m)*(b-m),0)/(vals.length-1)) : 0; };
-  const P = R.map(r=>{ const sc = tasks.map(t=>r.cells[t.id].score), us = tasks.map(t=>r.cells[t.id].usd).filter(v=>v!=null); return {r, x:r.usd_total/tasks.length, y:r.score, sx:sdOf(us), sy:sdOf(sc)}; });
+  const ref = ovRef();
+  // run-to-run statistics: per task the sample sd over the entry's runs; "run scatter" is their RMS over the tasks (how far
+  // one run lands from the mean), the standard error is that of the plotted mean over tasks and runs. An entry with a
+  // single run on some task has no run-to-run spread and gets no bar.
+  const runStats = (r, f) => { const per = tasks.map(t=>{ const v = ovRunsOf(r.entry,t).map(run=>f(run,t)).filter(x=>x!=null); return {n:v.length, sd:sdOf(v)}; });
+    if(per.some(p=>p.n<2)) return {run:null, se:null};
+    return {run: Math.sqrt(per.reduce((a,p)=>a+p.sd*p.sd,0)/per.length), se: Math.sqrt(per.reduce((a,p)=>a+p.sd*p.sd/p.n,0))/per.length}; };
+  const P = R.map(r=>{ const sy = runStats(r, (run,t)=>ovScore(ref, t.id, run.best_cost)),
+                            sx = runStats(r, run=>run.usd);
+    return {r, x:r.usd_total/tasks.length, y:r.score, ex: costSd==='off' ? null : sx[costSd], ey: costSd==='off' ? null : sy[costSd], sy, sx}; });
   const W=960, ml=56, mr=30, mt=24, mb=40, H=340;
-  const sdx = p => costSd ? p.sx : 0, sdy = p => costSd ? p.sy : 0;     // the bars widen the axes only when shown
+  const sdx = p => p.ex || 0, sdy = p => p.ey || 0;     // the bars widen the axes only when shown
   const ax = niceTicks(0, Math.max(...P.map(p=>p.x+sdx(p)))*1.08, 8);
   const ay = niceTicks(Math.min(0, ...P.map(p=>p.y-sdy(p))), Math.max(1, ...P.map(p=>p.y+sdy(p))), 6);
   const x0=0, x1=ax.hi, y0=ay.lo, y1=ay.hi;
@@ -669,10 +680,10 @@ function renderOvScatter(){
   [[0,'start'],[1,'best known']].forEach(([v,l])=>{ if(v>=y0&&v<=y1){ svg.appendChild(el('line',{x1:ml,x2:W-mr,y1:Y(v),y2:Y(v),class:'ref'})); svg.appendChild(txt(W-mr,Y(v)-5,l,{'text-anchor':'end'})); } });
   // the Pareto front: entries no other entry beats on both axes (cheaper or equal and at least as good, better in one)
   const front = P.filter(p=>!P.some(q=>q!==p && q.x<=p.x && q.y>=p.y && (q.x<p.x || q.y>p.y))).sort((a,b)=>a.x-b.x);
-  if(costSd) P.forEach(p=>{               // error bars first, so the front and the dots stay on top of them
+  P.forEach(p=>{                          // error bars first, so the front and the dots stay on top of them
     const x=X(p.x), y=Y(p.y);
-    svg.appendChild(el('line',{x1:X(Math.max(0,p.x-p.sx)),x2:X(p.x+p.sx),y1:y,y2:y,class:'sdbar'}));
-    svg.appendChild(el('line',{x1:x,x2:x,y1:Y(Math.min(y1,p.y+p.sy)),y2:Y(Math.max(y0,p.y-p.sy)),class:'sdbar'}));
+    if(p.ex!=null) svg.appendChild(el('line',{x1:X(Math.max(0,p.x-p.ex)),x2:X(p.x+p.ex),y1:y,y2:y,class:'sdbar'}));
+    if(p.ey!=null) svg.appendChild(el('line',{x1:x,x2:x,y1:Y(Math.min(y1,p.y+p.ey)),y2:Y(Math.max(y0,p.y-p.ey)),class:'sdbar'}));
   });
   if(front.length>1){                      // a staircase: horizontal at the best score reachable up to the next entry's cost, then up to it
     const d = front.map((p,i)=> (i ? `H${X(p.x).toFixed(1)}V${Y(p.y).toFixed(1)}` : `M${X(p.x).toFixed(1)} ${Y(p.y).toFixed(1)}`)).join('');
@@ -683,16 +694,20 @@ function renderOvScatter(){
     svg.appendChild(el('circle',{cx:x,cy:y,r:7,class:'dot',style:`fill:${ovColor[p.r.entry]}`}));
     svg.appendChild(txt(x+11,y+4,p.r.label,{class:'lbl'}));
     const hit = el('circle',{cx:x,cy:y,r:14,class:'hit'});
-    bindTip(hit,`<b>${esc(p.r.label)}</b><br>score ${p.y.toFixed(2)} ± ${p.sy.toFixed(2)} over tasks · $${p.x.toFixed(1)} ± ${p.sx.toFixed(1)} per run`);
+    const pm = v => v==null ? '' : ` ± ${v.toFixed(2)}`;
+    bindTip(hit,`<b>${esc(p.r.label)}</b><br>score ${p.y.toFixed(2)} · $${p.x.toFixed(1)} per run`
+      + (p.sy.se==null ? '<br>single run on some task: no run-to-run spread'
+                       : `<br>standard error${pm(p.sy.se)} · run scatter${pm(p.sy.run)}<br>spend: standard error ± $${p.sx.se.toFixed(1)} · run scatter ± $${p.sx.run.toFixed(1)}`));
     svg.appendChild(hit);
   });
   const host=$('ov-scatter'); host.innerHTML=''; host.appendChild(svg);
   $('ov-scatter-cap').textContent = 'The stepped line connects the Pareto front: the entries no other entry beats on both axes, cheaper or equal and at least as good. '
-    + (costSd ? 'Vertical bars span one standard deviation of the per-task scores, horizontal bars one standard deviation of the per-task mean spend.'
-              : 'Switch the error bars on for one standard deviation of the per-task scores (vertical) and of the per-task mean spend (horizontal).');
+    + (costSd==='se' ? 'Bars are the standard error of the plotted mean over tasks and runs (from the run-to-run spread on each task): compare points with these.'
+       : costSd==='run' ? 'Bars are the run scatter: the root mean square over the tasks of the run-to-run standard deviation, i.e. how far a single run typically lands from the mean.'
+       : 'Error bars: the standard error compares entries, the run scatter shows how far a single run lands from the mean. Entries with a single run on some task get none.');
   syncSdButtons();
 }
-function syncSdButtons(){ document.querySelectorAll('.seg button[data-sd]').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.sd==='on')===costSd?'true':'false')); }
+function syncSdButtons(){ document.querySelectorAll('.seg button[data-sd]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.sd===costSd?'true':'false')); }
 
 /* ---------- leaderboard table ---------- */
 function renderTable(){
@@ -925,7 +940,8 @@ function renderScatter(){
   show('cost', R.length>0);
   if(!R.length) return;
   const W=960, ml=56, mr=30, mt=24, mb=40, H=340;
-  const usdSd = a => costSd ? a.usd_sd : 0, cSd = a => costSd ? a.sd : 0;     // the bars widen the axes only when shown
+  const k = a => costSd==='off' || a.n<2 ? 0 : costSd==='se' ? 1/Math.sqrt(a.n) : 1;   // run scatter = sd over runs; standard error = sd/sqrt(n)
+  const usdSd = a => k(a)*a.usd_sd, cSd = a => k(a)*a.sd;     // the bars widen the axes only when shown
   const ax = niceTicks(0, Math.max(...R.map(r=>r.agg.usd+usdSd(r.agg)))*1.08, 8);
   const ay = niceTicks(Math.min(...R.map(r=>sc(r.agg.mean-cSd(r.agg))).concat(langs.map(l=>sc(T.baselines[l].cost)))), Math.max(...R.map(r=>sc(r.agg.mean+cSd(r.agg))).concat(langs.map(l=>sc(T.baselines[l].cost)))), 6);
   const x0=0, x1=ax.hi, y0=ay.lo, y1=ay.hi;
@@ -938,9 +954,9 @@ function renderScatter(){
   langs.forEach(l=>{ const b=sc(T.baselines[l].cost); svg.appendChild(el('line',{x1:ml,x2:W-mr,y1:Y(b),y2:Y(b),class:'ref'})); svg.appendChild(txt(W-mr,Y(b)-5,'start'+(langs.length>1?' '+(LANG[l]||l):''),{'text-anchor':'end'})); });
   R.forEach(r=>{
     const a=r.agg, x=X(a.usd), y=Y(sc(a.mean));
-    if(costSd){
-      svg.appendChild(el('line',{x1:X(Math.max(0,a.usd-a.usd_sd)),x2:X(a.usd+a.usd_sd),y1:y,y2:y,class:'sdbar'}));
-      svg.appendChild(el('line',{x1:x,x2:x,y1:Y(sc(a.mean+a.sd)),y2:Y(Math.max(y0,sc(a.mean-a.sd))),class:'sdbar'}));
+    if(k(a)){
+      svg.appendChild(el('line',{x1:X(Math.max(0,a.usd-usdSd(a))),x2:X(a.usd+usdSd(a)),y1:y,y2:y,class:'sdbar'}));
+      svg.appendChild(el('line',{x1:x,x2:x,y1:Y(sc(a.mean+cSd(a))),y2:Y(Math.max(y0,sc(a.mean-cSd(a)))),class:'sdbar'}));
     }
     svg.appendChild(el('circle',{cx:x,cy:y,r:7,class:'dot',style:`fill:${colorOf[r.entry]}`}));
     svg.appendChild(txt(x+11,y+4,r.label,{class:'lbl'}));
@@ -949,7 +965,9 @@ function renderScatter(){
     svg.appendChild(hit);
   });
   const host=$('scatter'); host.innerHTML=''; host.appendChild(svg);
-  $('scatter-cap').textContent = costSd ? 'Error bars are one standard deviation on both axes.' : 'Switch the error bars on for one standard deviation on both axes.';
+  $('scatter-cap').textContent = costSd==='se' ? 'Bars are the standard error of the mean over the runs, on both axes: compare points with these.'
+    : costSd==='run' ? 'Bars are the run scatter: one standard deviation over the runs, on both axes.'
+    : 'Error bars: the standard error compares entries, the run scatter (one standard deviation over the runs) shows how far a single run lands. Entries with a single run get none.';
   syncSdButtons();
 }
 
@@ -1014,7 +1032,7 @@ if(D.tasks.length > 1){
 document.querySelectorAll('.seg button[data-ov]').forEach(bt=>bt.addEventListener('click',()=>{ ovMode = bt.dataset.ov; renderOverall(); }));
 document.querySelectorAll('.seg button[data-ovx]').forEach(bt=>bt.addEventListener('click',()=>{ ovX = bt.dataset.ovx; renderOvConv(); }));
 document.querySelectorAll('.seg button[data-ax]').forEach(bt=>bt.addEventListener('click',()=>{ desAx = bt.dataset.ax; renderDesigns(); }));
-document.querySelectorAll('.seg button[data-sd]').forEach(bt=>bt.addEventListener('click',()=>{ costSd = bt.dataset.sd==='on'; renderOvScatter(); renderScatter(); }));
+document.querySelectorAll('.seg button[data-sd]').forEach(bt=>bt.addEventListener('click',()=>{ costSd = bt.dataset.sd; renderOvScatter(); renderScatter(); }));
 document.querySelectorAll('.seg button[data-ovagg]').forEach(bt=>bt.addEventListener('click',()=>{ ovAgg = bt.dataset.ovagg; renderOvConv(); }));
 document.querySelectorAll('.seg button[data-agg]').forEach(bt=>bt.addEventListener('click',()=>{
   convAgg = bt.dataset.agg; document.querySelectorAll('.seg button[data-agg]').forEach(b=>b.setAttribute('aria-pressed',b===bt?'true':'false')); renderConv();
