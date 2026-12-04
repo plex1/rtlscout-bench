@@ -85,6 +85,9 @@ entries:                               # open-weights models only, for now
   - id: qwen3.5-35b-a3b                # Qwen3.5 35B-A3B (Apache-2.0 weights, 2026-02), small MoE; Alibaba's own endpoint like the other Qwen rows
     model: openrouter:qwen/qwen3.5-35b-a3b
     env: {RTLSCOUT_OPENROUTER_PROVIDERS: alibaba}
+  - id: minimax-m4                     # MiniMax M4 (API 2026-12-03; 2.74T MoE, 66B active), MiniMax's own endpoint (the only provider), default effort
+    model: openrouter:minimax/minimax-m4
+    env: {RTLSCOUT_OPENROUTER_PROVIDERS: minimax}
   - id: glm-5.3-flash
     model: openrouter:z-ai/glm-5.3-flash
     env: {RTLSCOUT_OPENROUTER_PROVIDERS: z-ai}   # served by the vendor's own endpoint only (no OpenRouter fallback)
