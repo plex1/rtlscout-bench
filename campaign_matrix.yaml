@@ -106,6 +106,9 @@ entries:                               # open-weights models only, for now
   - id: deepseek-v4.1-flash-1017       # the 2026-10-17 snapshot of V4.1 Flash (open weights on Hugging Face); default effort high
     model: openrouter:deepseek/deepseek-v4.1-flash-1017
     env: {RTLSCOUT_OPENROUTER_PROVIDERS: deepinfra}   # one fp8 deployment; CoreWeave (the V4.1 Flash pin) does not serve this snapshot
+  - id: deepseek-v4.1-flash-1214       # the 2026-12-14 snapshot of V4.1 Flash; default effort high, same DeepInfra fp8 pin as the 1017 row
+    model: openrouter:deepseek/deepseek-v4.1-flash-1214
+    env: {RTLSCOUT_OPENROUTER_PROVIDERS: deepinfra}
   - id: mimo-v2.6-flash                # Xiaomi MiMo-V2.6-Flash (MIT weights); thinking is a toggle at Xiaomi, effort levels map onto it
     model: openrouter:xiaomi/mimo-v2.6-flash
     env: {RTLSCOUT_OPENROUTER_PROVIDERS: xiaomi}   # the vendor's own endpoint (fp8)
