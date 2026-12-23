@@ -55,16 +55,11 @@ python -m rtlscout_bench.campaign --dry-run
 <!-- doctest-expect: · parallel 2 -->
 
 ```text
-suite suite-v2 · rtlscout not installed · spire-hdl not installed · parallel 2
+suite suite-v3 · rtlscout not installed · spire-hdl not installed · parallel 2
   tpu-adp / glm-5.2                        0 of 3 runs done, 3 to launch
-  tpu-adp / kimi-k3                        0 of 3 runs done, 3 to launch
-  tpu-adp / nemotron-3-ultra               0 of 3 runs done, 3 to launch
-  tpu-adp / kimi-k3-high                   0 of 3 runs done, 3 to launch
-[baseline] tpu-adp/verilog: python -m rtlscout.run_eval benchmarks/tpu_verilog/context/starting_point.v --benchmark benchmarks/tpu_verilog --cost-metric area_delay_product --skip-cec --json
-[run] tpu-adp/glm-5.2 r0: python -m rtlscout.run_benchmark --benchmark tpu_verilog --language verilog --model openrouter:z-ai/glm-5.2 --max-steps 60 --benchmarks-root benchmarks --runs-dir runs/tpu-adp/glm-5.2 --cost-metric area_delay_product --skip-cec
-[run] tpu-adp/kimi-k3 r0: python -m rtlscout.run_benchmark --benchmark tpu_verilog --language verilog --model openrouter:moonshotai/kimi-k3 --max-steps 60 --benchmarks-root benchmarks --runs-dir runs/tpu-adp/kimi-k3 --cost-metric area_delay_product --skip-cec
-... (10 more [run] lines: every entry three times, the kimi-k3-high ones prefixed with RTLSCOUT_REASONING_EFFORT=high)
-dry run: 1 baseline(s) and 12 run(s) would be launched, nothing was started
+  jpeg-adp / glm-5.2                       0 of 3 runs done, 3 to launch
+...
+dry run: 5 baseline(s) and 315 run(s) would be launched, nothing was started
 ```
 
 (The first line reports the installed rtlscout and spire-hdl versions; this output was taken outside the
@@ -225,7 +220,7 @@ python -m rtlscout_bench.config
 
 ```text
 matrix: campaign_matrix.yaml
-suite:  suite-v2
+suite:  suite-v3
 policy: open_weights_only = true
 
 tasks
@@ -233,86 +228,24 @@ tasks
   jpeg-adp           enabled   benchmark jpeg_idct_2d  metric area_delay_product       --skip-cec
   pdpu-adp           enabled   benchmark pdpu_dot16_pipe metric area_delay_product       --skip-cec
   fpmul-adp          enabled   benchmark fpmul_f16     metric area_delay_product       --skip-cec
+  alu-adp            enabled   benchmark cv32e40p_alu  metric area_delay_product       --skip-cec
   qr-adp-fast        disabled  benchmark qr            metric area_delay_product_fast  --skip-cec RTLSCOUT_ADP_FAST_TIMEOUT=3600 heavy
   tpu-area-at-500    disabled  benchmark tpu           metric area                     target_delay=500 --skip-cec
 
 entries
-  glm-5.2                    enabled   openrouter:z-ai/glm-5.2                        verilog, 60 steps, effort default, x3  -> tpu-adp, jpeg-adp, pdpu-adp, fpmul-adp
-  kimi-k3                    enabled   openrouter:moonshotai/kimi-k3                  verilog, 60 steps, effort default, x3  -> tpu-adp, jpeg-adp, pdpu-adp, fpmul-adp
-  nemotron-3-ultra           enabled   openrouter:nvidia/nemotron-3-ultra-550b-a55b   verilog, 60 steps, effort default, x3  -> tpu-adp, jpeg-adp, pdpu-adp, fpmul-adp
-  kimi-k3-high               enabled   openrouter:moonshotai/kimi-k3                  verilog, 60 steps, effort high, x3  -> tpu-adp, jpeg-adp, pdpu-adp, fpmul-adp
-  glm-5.3-flash              enabled   openrouter:z-ai/glm-5.3-flash                  verilog, 60 steps, effort default, x3  -> tpu-adp, jpeg-adp, pdpu-adp, fpmul-adp
-  glm-5.3-flash-high         enabled   openrouter:z-ai/glm-5.3-flash                  verilog, 60 steps, effort high, x3  -> tpu-adp, jpeg-adp, pdpu-adp, fpmul-adp
-  glm-5.2-high               enabled   openrouter:z-ai/glm-5.2                        verilog, 60 steps, effort high, x3  -> tpu-adp, jpeg-adp, pdpu-adp, fpmul-adp
-  glm-5.2-nothink            enabled   openrouter:z-ai/glm-5.2                        verilog, 60 steps, effort off, x3  -> tpu-adp, jpeg-adp, pdpu-adp, fpmul-adp
-  deepseek-v4.1-flash        enabled   openrouter:deepseek/deepseek-v4.1-flash        verilog, 60 steps, effort default, x3  -> tpu-adp, jpeg-adp, pdpu-adp, fpmul-adp
-  mimo-v2.6-flash            enabled   openrouter:xiaomi/mimo-v2.6-flash              verilog, 60 steps, effort default, x3  -> tpu-adp, jpeg-adp, pdpu-adp, fpmul-adp
-  deepseek-v4-pro            enabled   openrouter:deepseek/deepseek-v4-pro-0813       verilog, 60 steps, effort default, x3  -> tpu-adp, jpeg-adp, pdpu-adp, fpmul-adp
-  glm-5.3                    enabled   openrouter:z-ai/glm-5.3                        verilog, 60 steps, effort default, x3  -> tpu-adp, jpeg-adp, pdpu-adp, fpmul-adp
-  mimo-v2.6-pro              enabled   openrouter:xiaomi/mimo-v2.6-pro                verilog, 60 steps, effort default, x3  -> tpu-adp, jpeg-adp, pdpu-adp, fpmul-adp
-  qwen3.8-2.4t               enabled   openrouter:qwen/qwen3.8-2.4t-a95b              verilog, 60 steps, effort default, x3  -> tpu-adp, jpeg-adp, pdpu-adp, fpmul-adp
-  glm-5.2-spire              disabled  openrouter:z-ai/glm-5.2                        spirehdl, 60 steps, effort default, x3, --fsm-optimize  -> tpu-adp, jpeg-adp, pdpu-adp, fpmul-adp
-  glm-5.2-spire-autoconfig   disabled  openrouter:z-ai/glm-5.2                        spirehdl, 60 steps, effort default, x3, --fsm-optimize --arith-autoconfig  -> tpu-adp, jpeg-adp, pdpu-adp, fpmul-adp
+  glm-5.2                    enabled   openrouter:z-ai/glm-5.2                        verilog, 60 steps, effort default, x3  -> tpu-adp, jpeg-adp, pdpu-adp, fpmul-adp, alu-adp
+  kimi-k3                    enabled   openrouter:moonshotai/kimi-k3                  verilog, 60 steps, effort default, x3  -> tpu-adp, jpeg-adp, pdpu-adp, fpmul-adp, alu-adp
+...
 
 jobs (enabled task x enabled entry)
   tpu-adp / glm-5.2                        benchmarks/tpu_verilog       3 runs
   jpeg-adp / glm-5.2                       benchmarks/jpeg_idct_2d_verilog 3 runs
   pdpu-adp / glm-5.2                       benchmarks/pdpu_dot16_pipe_verilog 3 runs
   fpmul-adp / glm-5.2                      benchmarks/fpmul_f16_verilog 3 runs
-  tpu-adp / kimi-k3                        benchmarks/tpu_verilog       3 runs
-  jpeg-adp / kimi-k3                       benchmarks/jpeg_idct_2d_verilog 3 runs
-  pdpu-adp / kimi-k3                       benchmarks/pdpu_dot16_pipe_verilog 3 runs
-  fpmul-adp / kimi-k3                      benchmarks/fpmul_f16_verilog 3 runs
-  tpu-adp / nemotron-3-ultra               benchmarks/tpu_verilog       3 runs
-  jpeg-adp / nemotron-3-ultra              benchmarks/jpeg_idct_2d_verilog 3 runs
-  pdpu-adp / nemotron-3-ultra              benchmarks/pdpu_dot16_pipe_verilog 3 runs
-  fpmul-adp / nemotron-3-ultra             benchmarks/fpmul_f16_verilog 3 runs
-  tpu-adp / kimi-k3-high                   benchmarks/tpu_verilog       3 runs
-  jpeg-adp / kimi-k3-high                  benchmarks/jpeg_idct_2d_verilog 3 runs
-  pdpu-adp / kimi-k3-high                  benchmarks/pdpu_dot16_pipe_verilog 3 runs
-  fpmul-adp / kimi-k3-high                 benchmarks/fpmul_f16_verilog 3 runs
-  tpu-adp / glm-5.3-flash                  benchmarks/tpu_verilog       3 runs
-  jpeg-adp / glm-5.3-flash                 benchmarks/jpeg_idct_2d_verilog 3 runs
-  pdpu-adp / glm-5.3-flash                 benchmarks/pdpu_dot16_pipe_verilog 3 runs
-  fpmul-adp / glm-5.3-flash                benchmarks/fpmul_f16_verilog 3 runs
-  tpu-adp / glm-5.3-flash-high             benchmarks/tpu_verilog       3 runs
-  jpeg-adp / glm-5.3-flash-high            benchmarks/jpeg_idct_2d_verilog 3 runs
-  pdpu-adp / glm-5.3-flash-high            benchmarks/pdpu_dot16_pipe_verilog 3 runs
-  fpmul-adp / glm-5.3-flash-high           benchmarks/fpmul_f16_verilog 3 runs
-  tpu-adp / glm-5.2-high                   benchmarks/tpu_verilog       3 runs
-  jpeg-adp / glm-5.2-high                  benchmarks/jpeg_idct_2d_verilog 3 runs
-  pdpu-adp / glm-5.2-high                  benchmarks/pdpu_dot16_pipe_verilog 3 runs
-  fpmul-adp / glm-5.2-high                 benchmarks/fpmul_f16_verilog 3 runs
-  tpu-adp / glm-5.2-nothink                benchmarks/tpu_verilog       3 runs
-  jpeg-adp / glm-5.2-nothink               benchmarks/jpeg_idct_2d_verilog 3 runs
-  pdpu-adp / glm-5.2-nothink               benchmarks/pdpu_dot16_pipe_verilog 3 runs
-  fpmul-adp / glm-5.2-nothink              benchmarks/fpmul_f16_verilog 3 runs
-  tpu-adp / deepseek-v4.1-flash            benchmarks/tpu_verilog       3 runs
-  jpeg-adp / deepseek-v4.1-flash           benchmarks/jpeg_idct_2d_verilog 3 runs
-  pdpu-adp / deepseek-v4.1-flash           benchmarks/pdpu_dot16_pipe_verilog 3 runs
-  fpmul-adp / deepseek-v4.1-flash          benchmarks/fpmul_f16_verilog 3 runs
-  tpu-adp / mimo-v2.6-flash                benchmarks/tpu_verilog       3 runs
-  jpeg-adp / mimo-v2.6-flash               benchmarks/jpeg_idct_2d_verilog 3 runs
-  pdpu-adp / mimo-v2.6-flash               benchmarks/pdpu_dot16_pipe_verilog 3 runs
-  fpmul-adp / mimo-v2.6-flash              benchmarks/fpmul_f16_verilog 3 runs
-  tpu-adp / deepseek-v4-pro                benchmarks/tpu_verilog       3 runs
-  jpeg-adp / deepseek-v4-pro               benchmarks/jpeg_idct_2d_verilog 3 runs
-  pdpu-adp / deepseek-v4-pro               benchmarks/pdpu_dot16_pipe_verilog 3 runs
-  fpmul-adp / deepseek-v4-pro              benchmarks/fpmul_f16_verilog 3 runs
-  tpu-adp / glm-5.3                        benchmarks/tpu_verilog       3 runs
-  jpeg-adp / glm-5.3                       benchmarks/jpeg_idct_2d_verilog 3 runs
-  pdpu-adp / glm-5.3                       benchmarks/pdpu_dot16_pipe_verilog 3 runs
-  fpmul-adp / glm-5.3                      benchmarks/fpmul_f16_verilog 3 runs
-  tpu-adp / mimo-v2.6-pro                  benchmarks/tpu_verilog       3 runs
-  jpeg-adp / mimo-v2.6-pro                 benchmarks/jpeg_idct_2d_verilog 3 runs
-  pdpu-adp / mimo-v2.6-pro                 benchmarks/pdpu_dot16_pipe_verilog 3 runs
-  fpmul-adp / mimo-v2.6-pro                benchmarks/fpmul_f16_verilog 3 runs
-  tpu-adp / qwen3.8-2.4t                   benchmarks/tpu_verilog       3 runs
-  jpeg-adp / qwen3.8-2.4t                  benchmarks/jpeg_idct_2d_verilog 3 runs
-  pdpu-adp / qwen3.8-2.4t                  benchmarks/pdpu_dot16_pipe_verilog 3 runs
-  fpmul-adp / qwen3.8-2.4t                 benchmarks/fpmul_f16_verilog 3 runs
+  alu-adp / glm-5.2                        benchmarks/cv32e40p_alu_verilog 3 runs
+...
 
-OK: 4 enabled task(s), 14 enabled entries, 168 runs for a full campaign
+OK: 5 enabled task(s), 21 enabled entries, 315 runs for a full campaign
 ```
 
 A mistake is reported with every problem at once and exit status 2. This is what a misspelt reasoning effort and
@@ -470,6 +403,8 @@ A campaign measures the starting point of each task and launches the runs the ma
 python -m rtlscout_bench.campaign --baselines-only     # starting points only: a few minutes, no API cost
 ```
 
+Example from a previous suite with a single enabled task
+
 ```text
 suite suite-v2 · rtlscout 0.2.0+git.ce38834 · spire-hdl 0.4.0 · parallel 2
   tpu-adp / glm-5.2                        0 of 3 runs done, 3 to launch
@@ -498,12 +433,12 @@ already recorded in `data/`, plus finished runs of earlier invocations still wai
 
 ```bash
 # doctest
-python -m rtlscout_bench.campaign --entry glm-5.2 -n 1 --dry-run
+python -m rtlscout_bench.campaign --entry glm-5.2 --task tpu-adp -n 1 --dry-run
 ```
 <!-- doctest-expect: dry run: -->
 
 ```text
-suite suite-v2 · rtlscout not installed · spire-hdl not installed · parallel 2
+suite suite-v3 · rtlscout not installed · spire-hdl not installed · parallel 2
   tpu-adp / glm-5.2                        0 of 3 runs done, 1 to launch
 [baseline] tpu-adp/verilog: python -m rtlscout.run_eval benchmarks/tpu_verilog/context/starting_point.v --benchmark benchmarks/tpu_verilog --cost-metric area_delay_product --skip-cec --json
 [run] tpu-adp/glm-5.2 r0: python -m rtlscout.run_benchmark --benchmark tpu_verilog --language verilog --model openrouter:z-ai/glm-5.2 --max-steps 60 --benchmarks-root benchmarks --runs-dir runs/tpu-adp/glm-5.2 --cost-metric area_delay_product --skip-cec
@@ -1079,8 +1014,13 @@ directory.
 
    <!-- TO-VERIFY -->
    ```bash
-   git tag -a suite-v2 -m "suite-v2: adds <name>" && git push origin suite-v2
+   new_suite=$(python -c 'import yaml; print(yaml.safe_load(open("campaign_matrix.yaml"))["suite"])')
+   git tag -a "$new_suite" -m "$new_suite adds <name>" && git push origin "$new_suite"
    ```
+
+Suite-v3 checks JPEG output timing across gaps and image restarts. It also checks combinational ALU
+results before the first rising edge. For a targeted campaign, pass `--task jpeg-adp --task alu-adp`.
+Use `--dry-run` first to see the number of runs planned for your selection.
 
 Every run record carries the suite tag, and campaigns count only runs of the current suite. Bumping the suite
 therefore means every enabled entry is rerun on every enabled task by the next campaign; rows of the previous
@@ -1107,6 +1047,8 @@ uv pip install -e .
 python -c "import importlib.metadata as m; print('rtlscout', m.version('rtlscout'))"
 python -m rtlscout_bench.campaign --baselines-only
 ```
+
+Example from a previous suite with a single enabled task
 
 ```text
 rtlscout 0.2.0

@@ -21,7 +21,7 @@
 // at a falling edge with enable_i=1 and ex_ready_i=1 and held; ready_o is polled at the following falling
 // edges (cap 64 -> error); the outputs are checked at the first poll where the reference is ready; then
 // enable_i is deasserted for one cycle before the next operation. ready_o is compared at every poll and
-// in the idle cycle between operations.
+// in the idle cycle between operations. Non-divider results are also checked before the first rising edge.
 module tb;
   logic clk;
   initial clk = 1'b0;
@@ -91,9 +91,9 @@ module tb;
     x = x ^ (x << 13); x = x ^ (x >> 17); x = x ^ (x << 5);
     return x;
   endfunction
-  task automatic draw(output logic [31:0] v);   // advance the generator, return the new state
+  function automatic void draw(output logic [31:0] v);   // advance the generator, return the new state
     rs = xs_next(rs); v = rs;
-  endtask
+  endfunction
   localparam logic [31:0] CORNERS [0:29] = '{
       32'h00000000, 32'h00000001, 32'h00000002, 32'h00000003, 32'h00000005,
       32'h7FFFFFFF, 32'h80000000, 32'hFFFFFFFF, 32'hFFFFFFFE, 32'h80000001,
@@ -155,12 +155,20 @@ module tb;
   // the reference is ready. have_exp: also check the reference against a recorded expectation (phase 1).
   task automatic apply_op(input string src, input int idx, input bit have_exp, input logic [31:0] exp_res, input logic exp_c);
     int cycles; bit lat_bad; string d;
-    @(negedge clk);
     if (ready_o !== ready_ref) begin
       d = $sformatf("ready_o=%b in the idle cycle, reference %b", ready_o, ready_ref);
       note_error("TB_EQUIV_ERROR", src, idx, d);
     end
     enable_i = 1'b1;
+    // The inputs just changed on the falling edge. Sample after settling
+    // and before a rising edge can capture a registered result.
+    #1;
+    if (!is_div(op) && (ready_o !== ready_ref || result_o !== result_ref ||
+                        (is_cmp(op) && cmp_o !== cmp_ref))) begin
+      d = $sformatf("before first rising edge: ready=%b result=%08h cmp=%b expected=%b/%08h/%b",
+                    ready_o, result_o, cmp_o, ready_ref, result_ref, cmp_ref);
+      note_error("TB_COMB_ERROR", src, idx, d);
+    end
     cycles = 0; lat_bad = 1'b0;
     do begin
       @(negedge clk);
@@ -188,6 +196,9 @@ module tb;
       end
     end
     enable_i = 1'b0;
+    // Keep this operation's inputs through the idle cycle. Otherwise the
+    // next operands would already be present at the preceding rising edge.
+    @(negedge clk);
   endtask
 
   // one random operation within the driven envelope

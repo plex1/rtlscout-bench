@@ -1,7 +1,7 @@
 # The benchmark suite
 
-`suite-v1` is one design in two languages. Both directories share a byte-identical testbench and vector file, so a
-result on one is checked against exactly the same behaviour as a result on the other.
+`suite-v3` has five active Verilog tasks. JPEG checks exact output timing across gaps and image restarts.
+The ALU checks combinational operations before the first rising edge and preserves divider handshake timing.
 
 | directory | starting point | used by |
 |---|---|---|
@@ -9,9 +9,10 @@ result on one is checked against exactly the same behaviour as a result on the o
 | `jpeg_idct_2d_verilog/` | `context/starting_point.v`, the upstream core_jpeg RTL (full 8x8 2-D IDCT: row pass, double-buffered corner-turn, column pass) | every Verilog entry of the `jpeg-*` tasks |
 | `pdpu_dot16_pipe_verilog/` | `context/starting_point.v`, the upstream PDPU 16-lane posit dot-product unit, 5-stage pipeline | every Verilog entry of the `pdpu-*` tasks |
 | `fpmul_f16_verilog/` | `context/starting_point.v`, a plain IEEE binary16 multiplier with subnormals, written for this suite; `golden/design.v` is kept as provenance (the task runs with `--skip-cec`) | every Verilog entry of the `fpmul-*` tasks |
+| `cv32e40p_alu_verilog/` | `context/starting_point.sv`, the flattened upstream CV32E40P ALU | every Verilog entry of the `alu-*` tasks |
 | `tpu_spire/` | `context/starting_point.py`, a Spire HDL port of the same design | every Spire HDL entry of the `tpu-*` tasks |
 
-The design is the `tpu` benchmark of [LogikBench](https://github.com/zeroasiccorp/logikbench) (commit `e8c7c43`, MIT):
+The two TPU directories share the testbench and vectors for the `tpu` benchmark of [LogikBench](https://github.com/zeroasiccorp/logikbench) (commit `e8c7c43`, MIT):
 a weight-stationary 8x8 systolic matrix-multiply tile with 8-bit signed operands and 32-bit accumulators. See
 `NOTICE` for what is taken from upstream and `LICENSE` for the upstream licence text.
 
@@ -21,8 +22,8 @@ a weight-stationary 8x8 systolic matrix-multiply tile with 8-bit signed operands
 |---|---|
 | `description.txt` | the task statement the agent receives |
 | `metadata.json` | name, top module, language, golden reference, and a `source` block with origin and licence |
-| `tb.sv` | self-checking testbench; replays `vectors.dat` and compares cycle by cycle |
-| `vectors.dat` | one line per clock cycle: stimulus and the expected outputs of the upstream RTL |
+| `tb.sv` | self-checking testbench using vectors or generated stimulus |
+| `vectors.dat` | task-specific stimulus and expectations where used, e.g. one line per TPU cycle or JPEG block |
 | `context/starting_point.*` | the design the agent starts from; also the baseline that scores are compared to |
 | `_debug/` | not seen by the agent: upstream originals and what is needed to regenerate the vectors |
 

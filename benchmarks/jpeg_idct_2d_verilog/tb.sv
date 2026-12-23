@@ -15,7 +15,7 @@
 // outport_valid_o; the k-th value of a block carries
 // outport_idx_o == {k[2:0], k[5:3]} (the y-pass un-transpose permutation) and
 // must equal the expected output at that row-major position. Comparison is
-// EXACT (integer outputs).
+// EXACT (integer outputs). Each valid input beat schedules one output 87 clocks later.
 module tb;
   int total_checks;
   int total_errors;
@@ -70,8 +70,8 @@ module tb;
     end
     $fclose(fd);
     num_blocks = n / 128;
-    if (num_blocks * 128 != n)
-      $display("WARNING: %0d trailing tokens ignored", n - num_blocks * 128);
+    if (num_blocks == 0 || num_blocks * 128 != n)
+      $fatal(1, "Invalid JPEG vector file (%0d tokens)", n);
     for (int b = 0; b < num_blocks; b++)
       for (int i = 0; i < 64; i++) begin
         coeffs[b*64+i] = flat[b*128+i][15:0];
@@ -80,30 +80,43 @@ module tb;
   endtask
 
   // ---- output checker -------------------------------------------------------
-  int out_cnt;
-  bit checking;
-  logic [5:0] k;
-
+  // The reference emits a continuous 64-cycle burst starting 87 clocks after
+  // the first beat. Drive the scoreboard from input timing even if the DUT
+  // drops, inserts or delays a beat. Ignore index/data only on invalid cycles.
+  localparam int LATENCY = 87;
+  logic [LATENCY-1:0] valid_pipe;
+  int expected_count;
   always @(posedge clk) begin
+    logic [5:0] k, idx;
+    int b;
     #1;
-    if (checking && outport_valid) begin
-      total_checks = total_checks + 1;
-      k = out_cnt % 64;
-      if (outport_idx !== {k[2:0], k[5:3]}) begin
-        $display("TB_ERROR block=%0d out=%0d idx=%0d expected_idx=%0d",
-                 out_cnt / 64, out_cnt % 64, outport_idx, {k[2:0], k[5:3]});
-        total_errors = total_errors + 1;
+    if (rst) begin
+      valid_pipe = '0;
+      expected_count = 0;
+    end else begin
+      total_checks++;
+      k = expected_count[5:0];
+      idx = {k[2:0], k[5:3]};
+      b = (expected_count / 64) % num_blocks;
+      if (outport_valid !== valid_pipe[LATENCY-1]) begin
+        if (total_errors < 10)
+          $display("TB_ERROR cycle=%0d valid=%b expected=%b block=%0d out=%0d",
+                   total_checks, outport_valid, valid_pipe[LATENCY-1], b, k);
+        total_errors++;
+      end else if (valid_pipe[LATENCY-1] &&
+                   (outport_idx !== idx || outport_data !== expy[b*64+int'(idx)])) begin
+        if (total_errors < 10)
+          $display("TB_ERROR cycle=%0d block=%0d idx=%0d expected_idx=%0d data=%08x expected=%08x",
+                   total_checks, b, outport_idx, idx, outport_data, expy[b*64+int'(idx)]);
+        total_errors++;
       end
-      if (outport_data !== expy[(out_cnt / 64) * 64 + outport_idx]) begin
-        $display("TB_ERROR block=%0d pos=%0d expected_y=%08x actual_y=%08x",
-                 out_cnt / 64, outport_idx, expy[(out_cnt / 64) * 64 + outport_idx],
-                 outport_data);
-        total_errors = total_errors + 1;
-      end
+      if (valid_pipe[LATENCY-1]) begin
 `ifdef DUMP_Y
-      $display("Y %02x %08x", outport_idx, outport_data);
+        if (expected_count < num_blocks*64) $display("Y %02x %08x", outport_idx, outport_data);
 `endif
-      out_cnt = out_cnt + 1;
+        expected_count++;
+      end
+      valid_pipe = {valid_pipe[LATENCY-2:0], inport_valid};
     end
   end
 
@@ -119,48 +132,78 @@ module tb;
     inport_data3 = d3;
   endtask
 
+  task automatic idle(input int n);
+    repeat (n) drive_beat(0, 0, 0, 0, 0, 0);
+  endtask
+
+  // Only re-arm after every output of the previous image is due.
+  task automatic start_image();
+    idle(1);
+    img_start = 1;
+    idle(1);
+    img_start = 0;
+  endtask
+
+  task automatic send_block(input int b);
+    int i;
+    for (int r = 0; r < 8; r++) begin
+      for (int kb = 0; kb < 8; kb++) begin
+        i = b*64 + r*8 + ((kb == 1 || kb == 3 || kb == 4 || kb == 6) ? 1 : 0);
+        drive_beat(1, kb[2:0], coeffs[i], coeffs[i+2], coeffs[i+4], coeffs[i+6]);
+      end
+    end
+  endtask
+
   initial begin
+    int unsigned seed;
+    seed = 32'h1dc7_2026;
     total_checks = 0;
     total_errors = 0;
-    out_cnt = 0;
-    checking = 0;
     rst = 1;
     img_start = 0;
     inport_valid = 0;
     inport_idx = 0;
     inport_data0 = 0; inport_data1 = 0; inport_data2 = 0; inport_data3 = 0;
-
     load_vectors();
-
     repeat (4) @(negedge clk);
     rst = 0;
-    @(negedge clk);
-    img_start = 1;             // one-cycle image-start pulse
-    @(negedge clk);
-    img_start = 0;
-    checking = 1;
 
+    // Keep the original dense stream. Then replay the same coefficients
+    // with long gaps, boundary cases and independent images.
+    start_image();
     for (int b = 0; b < num_blocks; b++) begin
-      for (int r = 0; r < 8; r++) begin
-        for (int kb = 0; kb < 8; kb++) begin
-          if (kb == 0 || kb == 2 || kb == 5 || kb == 7)
-            drive_beat(1'b1, kb[2:0], coeffs[b*64+r*8+0], coeffs[b*64+r*8+2],
-                                      coeffs[b*64+r*8+4], coeffs[b*64+r*8+6]);
-          else
-            drive_beat(1'b1, kb[2:0], coeffs[b*64+r*8+1], coeffs[b*64+r*8+3],
-                                      coeffs[b*64+r*8+5], coeffs[b*64+r*8+7]);
-        end
+      send_block(b);
+      if (b+1 < num_blocks) idle(2 + b%3);
+    end
+    idle(LATENCY);
+    start_image();
+    for (int b = 0; b < num_blocks; b++) begin
+      send_block(b);
+      if (b+1 < num_blocks) begin
+        seed = seed ^ (seed << 13);
+        seed = seed ^ (seed >> 17);
+        seed = seed ^ (seed << 5);
+        case (b % 32)
+          0: idle(2);
+          1: idle(32);
+          2: idle(33);
+          3: idle(64);
+          4: begin
+            idle(LATENCY);  // img_start on the very next clock after output 63
+            start_image();
+          end
+          5: begin
+            idle(LATENCY + 1 + seed%32);
+            start_image();
+          end
+          default: idle(2 + seed%100);
+        endcase
       end
-      // inter-block gap: >= 2 idle cycles (serializer IDLE+SETUP), varied a bit
-      repeat (2 + (b % 3)) drive_beat(1'b0, 3'd0, 16'd0, 16'd0, 16'd0, 16'd0);
     end
-    drive_beat(1'b0, 3'd0, 16'd0, 16'd0, 16'd0, 16'd0);
-    repeat (400) @(negedge clk);  // flush x + transpose + y pipeline
-
-    if (out_cnt != num_blocks * 64) begin
-      $display("TB_ERROR missing outputs: got %0d, expected %0d", out_cnt, num_blocks * 64);
-      total_errors = total_errors + 1;
-    end
+    idle(400);
+    @(negedge clk);
+    if (expected_count != 2*num_blocks*64)
+      $fatal(1, "TB_HARNESS_ERROR expected %0d outputs, scheduled %0d", 2*num_blocks*64, expected_count);
     $display("TB_SUMMARY total=%0d errors=%0d", total_checks, total_errors);
     if (total_errors != 0) $fatal(1, "FAIL");
     $display("PASS");

@@ -40,7 +40,8 @@ jobs:
         run: |
           . /home/vscode/pyenv_eda/bin/activate
           uv pip install -e . pytest
-      - name: Manual commands against the fake model
+      - name: Manual commands and cycle timing regressions
         run: |
           . /home/vscode/pyenv_eda/bin/activate
-          pytest -q tests/test_manual.py
+          verilator --version
+          pytest -q tests/test_manual.py tests/test_cycle_timing.py
