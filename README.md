@@ -65,18 +65,20 @@ Running campaigns needs the rtlscout container image and provider API keys; see 
 
 ## Scope today
 
-- **suite-v2** (2026-10-12) scores four designs by area × delay on ASAP7, Verilog entries only for now: `tpu` (a
+- **suite-v3** (2026-12-23) scores five designs by area × delay on ASAP7, Verilog entries only for now: `tpu` (a
   weight-stationary 8x8 systolic matrix-multiply tile from [LogikBench](https://github.com/zeroasiccorp/logikbench),
   MIT; also present as a Spire HDL port), `jpeg_idct_2d` (the full 8x8 2-D IDCT of
-  [core_jpeg](https://github.com/ultraembedded/core_jpeg), Apache-2.0) and `pdpu_dot16_pipe` (the pipelined
-  16-lane posit dot-product unit of [PDPU](https://github.com/qleenju/PDPU), Apache-2.0) and `fpmul_f16` (an IEEE
-  binary16 multiplier with subnormals). See `benchmarks/README.md`.
+  [core_jpeg](https://github.com/ultraembedded/core_jpeg), Apache-2.0), `pdpu_dot16_pipe` (the pipelined
+  16-lane posit dot-product unit of [PDPU](https://github.com/qleenju/PDPU), Apache-2.0), `fpmul_f16` (an IEEE
+  binary16 multiplier with subnormals), plus the CV32E40P ALU. See `benchmarks/README.md`.
 - **Open-weights models only.** `policy.open_weights_only` in the matrix makes the recorder and the site build
   refuse any model that is not marked open-weights in `data/models.json`.
-- The first rows on the page are seed data measured before the suite was fixed. They are labelled as such and
-  are replaced by reruns under the current suite. suite-v1 (2026-10-06) had the same four tasks; suite-v2 moves to
-  rtlscout ce38834 (two agent-facing messages changed), caps every OpenRouter completion at 65,536 tokens and pins the
-  GLM entries to the vendor's endpoint, so its runs are not comparable with suite-v1 runs.
+- **Cycle accuracy.** Suite-v3 checks JPEG valid, index and data against the original schedule across different
+  gaps and image restarts. It also checks non-divider ALU results before the first rising edge. Earlier JPEG
+  and ALU scores need revalidation before comparison with suite-v3.
+- **Earlier results.** The page labels rows measured before suite-v3 until reruns replace them. Suite-v2
+  (2026-10-12) changed the agent messages, capped OpenRouter completions at 65,536 tokens and pinned the GLM
+  entries to the vendor's endpoint. Its results are not comparable with suite-v1 (2026-10-06).
 
 ## Tests
 
@@ -85,8 +87,9 @@ pip install pyyaml pytest && pip install --no-deps -e .
 pytest
 ```
 
-The tests use synthetic run directories and a stand-in for the rtlscout package, so they need neither the EDA
-tools nor a model. They also execute the commands of the manual that are marked as checkable.
+The file tools use synthetic runs and a stand-in for rtlscout. With Verilator installed, pytest also
+runs the JPEG and ALU timing checks against the starting RTL and injected faults. The EDA job in CI
+runs those checks and the manual examples that need rtlscout. No model API key is required.
 
 ## Licence
 

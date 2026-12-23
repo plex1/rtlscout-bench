@@ -14,7 +14,8 @@ EXT decoder guarantees, comparison flag validity).
 
 Testbench (`../tb.sv`, written for this suite): an equivalence checker. It embeds the flattened upstream ALU as
 the reference (modules renamed `__ref`), drives both designs identically and compares `ready_o` at every
-falling edge and the results at the reference's ready. Phases: the vector file (the reference is also checked
+falling edge and the results at the reference's ready. Non-divider results, comparison flags where defined,
+and ready must also match before the first rising edge after launch. Phases: the vector file (the reference is also checked
 against the recorded expectations, which guards the harness), a divider sweep over every divisor and dividend
 bit length (8,192 operations) and 1,000,000 fixed-seed random operations inside the driven envelope. With the
 starting point: 1,028,192 checks, 0 errors, about 3 s of simulation after about 8 s of verilation.

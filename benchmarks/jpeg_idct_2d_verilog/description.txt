@@ -26,20 +26,25 @@ blocks there are >= 2 idle cycles (valid=0, idx=0, data=0). Pipeline registers
 advance every clock regardless of valid — designs must be robust to the gap
 pattern exactly as the original is.
 
-Output (fixed schedule): 64 values per block streamed on outport_valid_o; the
-k-th streamed value of a block carries outport_idx_o = {k[2:0], k[5:3]} (the
-column pass emits column-major; the idx label gives the ROW-MAJOR pixel
-position) and must match the expected output at that position. The stream of a
-block overlaps the next block's input beats (the transpose double-buffers one
-full block).
+Output timing is cycle-exact. If the first beat of a block is sampled at
+rising edge T, assert outport_valid_o on exactly T+87 through T+150 inclusive
+for that block. Equivalently, delay inport_valid_i by exactly 87 clocks,
+including all gaps. Outputs are sampled after each rising edge. On beat
+k = 0..63, outport_idx_o must equal {k[2:0], k[5:3]} and outport_data_o must
+equal the expected 32-bit value at that row-major position. Index and data
+are ignored when valid is low. Extra latency, missing beats and bubbles fail.
+
+The testbench asserts rst for four clocks at startup only. It replays
+the blocks with both short and seeded random gaps.
+A new image may start on the very next clock after the previous image's
+last output, or later. The one-cycle img_start_i pulse occurs while inputs
+are idle. No reset separates images. Do not rely on a fixed gap or image size.
 
 A working starting point is provided: `starting_point.v` contains the
 ORIGINAL core_jpeg modules (Apache 2.0), unmodified, under a thin composition
 top. It passes all golden vectors (they were generated from it — the original
 RTL is the correctness oracle). Study it, then optimize while preserving its
-exact behavior. Sibling benchmark: `jpeg_idct_2d_spire` (identical tb.sv +
-vectors.dat, bit-exact SpireHDL starting point). The 1-D row pass alone is
-also available as the `jpeg_idct_x_*` benchmarks.
+exact behavior.
 
 NOTE on memories: the cost-evaluation synthesis flow targets a standard-cell
 library with no RAM macros, so every behavioral memory in this design (the

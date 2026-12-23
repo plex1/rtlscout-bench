@@ -41,9 +41,10 @@ upstream ALU is ready, result_o must equal its result, and comparison_result_o
 as well for the 14 comparison opcodes (for every other opcode that output is a
 don't-care). Concretely:
   * Every opcode except DIV/DIVU/REM/REMU is combinational in the starting point:
-    ready_o is high at the first falling edge after the inputs are applied, and
-    high in the idle state. It must stay that way: a design that registers these
-    results and answers a cycle later fails, however correct the values.
+    ready_o must be high in idle and during the operation. The checker compares
+    ready_o, result_o and the applicable comparison flag after the inputs settle
+    BEFORE the first rising edge, then again at the following falling edge.
+    Registering these outputs fails even if the eventual values are correct.
   * DIV/DIVU/REM/REMU take several cycles: ready_o must fall and rise in exactly
     the cycles of the starting point's divider. Its latency is data dependent
     (it depends on the leading bits of the divisor operand_a_i and on the
@@ -59,7 +60,8 @@ How the testbench drives the design:
     each following falling edge (cap 64 cycles) and compared with the upstream
     ALU's. At the first falling edge where the upstream ALU is ready, result_o
     (and comparison_result_o where applicable) are compared. After sampling,
-    enable_i is deasserted for one cycle before the next operation is applied.
+    enable_i is deasserted for one cycle with the previous inputs held stable.
+    The next operands and opcode arrive together with the next enable_i.
   * Stimulus: the 20,000 vectors of vectors.dat (directed corner cases and
     seeded random operations, 15% div/rem), a sweep of the divider over every
     divisor and dividend bit length, and 1,000,000 random operations generated in
